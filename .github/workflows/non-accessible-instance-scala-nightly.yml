@@ -91,7 +91,11 @@ jobs:
       # Maven Central can return a temporary error (e.g. HTTP 429 Too Many Requests).
       # Download the dependencies first and retry only this step, so a real compile or test failure
       # in the next step does not run again.
+      # A download can also hang without an error (e.g. the sbt launcher stopped at "getting org.scala-sbt sbt"),
+      # so each try has a time limit (`TRY_TIMEOUT`), and a try that times out is retried like a failed one.
+      # `timeout-minutes` is the hard limit for all tries: 3 x 10 min + 60 s + 120 s waits = 33 min.
       - name: "Download dependencies for Scala ${{ steps.ver.outputs.scala_version }}"
+        timeout-minutes: 40
         env:
           JAVA_OPTS: ${{ env.GH_JAVA_OPTS }}
           JVM_OPTS: ${{ env.GH_JAVA_OPTS }}
@@ -99,15 +103,25 @@ jobs:
           SCALA_VERSION: ${{ steps.ver.outputs.scala_version }}
           MAX_ATTEMPTS: "3"
           RETRY_WAIT_SECONDS: "60"
+          TRY_TIMEOUT: "10m"
         run: |
           for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
-            if sbt -v "++${SCALA_VERSION}!" updateNonAccessibleInstanceTests; then
+            status=0
+            timeout --kill-after=30s "$TRY_TIMEOUT" sbt -v "++${SCALA_VERSION}!" updateNonAccessibleInstanceTests || status=$?
+            if [ "$status" -eq 0 ]; then
               exit 0
+            fi
+            if [ "$status" -eq 124 ]; then
+              reason="timed out after ${TRY_TIMEOUT}"
+            else
+              reason="failed with exit code ${status}"
             fi
             if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
               wait_seconds=$((attempt * RETRY_WAIT_SECONDS))
-              echo "::warning::Dependency download attempt ${attempt} of ${MAX_ATTEMPTS} failed. Retrying in ${wait_seconds}s..."
+              echo "::warning::Dependency download attempt ${attempt} of ${MAX_ATTEMPTS} ${reason}. Retrying in ${wait_seconds}s..."
               sleep "$wait_seconds"
+            else
+              echo "::warning::Dependency download attempt ${attempt} of ${MAX_ATTEMPTS} ${reason}."
             fi
           done
           echo "::error::Dependency download failed after ${MAX_ATTEMPTS} attempts."

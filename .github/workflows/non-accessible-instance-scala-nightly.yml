@@ -42,7 +42,8 @@ jobs:
       matrix:
         scala:
           - "3.3.3"
-          - "3.8.4"
+          - "3.9.0"
+          - "3.10.1"
           - "nightly"
 
     steps:

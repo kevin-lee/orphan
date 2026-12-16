@@ -47,12 +47,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          java-version: "17"
-          distribution: temurin
-          cache: sbt
-      - uses: sbt/setup-sbt@v1
 
       - name: "Resolve Scala version"
         id: ver
@@ -66,6 +60,32 @@ jobs:
           else
             echo "scala_version=${{ matrix.scala }}" >> "$GITHUB_OUTPUT"
           fi
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "17"
+          distribution: temurin
+      - uses: sbt/setup-sbt@v1
+
+      # Do not use `actions/setup-java`'s `cache: sbt` here. Its key has only the hash of the build files,
+      # so the 3 matrix jobs share one entry, which is saved once and never updated. Then each job except
+      # the one that saved it downloads its Scala compiler from Maven Central on every run.
+      # This key has the Scala version, and the restore keys let a new nightly reuse the last nightly's files.
+      # The paths are the same as `cache: sbt`.
+      - name: "Cache sbt dependencies for Scala ${{ steps.ver.outputs.scala_version }}"
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.ivy2/cache
+            ~/.sbt
+            ~/.cache/coursier
+            !~/.sbt/*.lock
+            !**/ivydata-*.properties
+          key: sbt-non-accessible-instance-${{ runner.os }}-${{ runner.arch }}-${{ matrix.scala }}-${{ steps.ver.outputs.scala_version }}-${{ hashFiles('**/*.sbt', '**/project/build.properties', '**/project/**.scala', '**/project/**.sbt') }}
+          restore-keys: |
+            sbt-non-accessible-instance-${{ runner.os }}-${{ runner.arch }}-${{ matrix.scala }}-${{ steps.ver.outputs.scala_version }}-
+            sbt-non-accessible-instance-${{ runner.os }}-${{ runner.arch }}-${{ matrix.scala }}-
+            sbt-non-accessible-instance-${{ runner.os }}-${{ runner.arch }}-
 
       # Maven Central can return a temporary error (e.g. HTTP 429 Too Many Requests).
       # Download the dependencies first and retry only this step, so a real compile or test failure

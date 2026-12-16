@@ -67,6 +67,31 @@ jobs:
             echo "scala_version=${{ matrix.scala }}" >> "$GITHUB_OUTPUT"
           fi
 
+      # Maven Central can return a temporary error (e.g. HTTP 429 Too Many Requests).
+      # Download the dependencies first and retry only this step, so a real compile or test failure
+      # in the next step does not run again.
+      - name: "Download dependencies for Scala ${{ steps.ver.outputs.scala_version }}"
+        env:
+          JAVA_OPTS: ${{ env.GH_JAVA_OPTS }}
+          JVM_OPTS: ${{ env.GH_JAVA_OPTS }}
+          SBT_OPTS: ${{ env.GH_JAVA_OPTS }}
+          SCALA_VERSION: ${{ steps.ver.outputs.scala_version }}
+          MAX_ATTEMPTS: "3"
+          RETRY_WAIT_SECONDS: "60"
+        run: |
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            if sbt -v "++${SCALA_VERSION}!" updateNonAccessibleInstanceTests; then
+              exit 0
+            fi
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              wait_seconds=$((attempt * RETRY_WAIT_SECONDS))
+              echo "::warning::Dependency download attempt ${attempt} of ${MAX_ATTEMPTS} failed. Retrying in ${wait_seconds}s..."
+              sleep "$wait_seconds"
+            fi
+          done
+          echo "::error::Dependency download failed after ${MAX_ATTEMPTS} attempts."
+          exit 1
+
       - name: "Build orphan #96 non-accessible-instance modules for Scala ${{ steps.ver.outputs.scala_version }} - ${{ github.run_number }}"
         env:
           JAVA_OPTS: ${{ env.GH_JAVA_OPTS }}

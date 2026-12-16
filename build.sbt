@@ -234,10 +234,11 @@ def latest310Nightly(): String = {
 
 lazy val nonAccessibleInstanceProps = new {
   val Scala3Baseline                  = props.Scala3Version // "3.3.3"
-  val Scala384                        = "3.8.4"
+  val Scala3_8_4                      = "3.8.4"
+  val Scala3_9_0                      = "3.9.0"
   lazy val Scala310Nightly: String    = latest310Nightly()
   lazy val ScalaVersions: Seq[String] =
-    Seq(Scala3Baseline, Scala384, Scala310Nightly)
+    Seq(Scala3Baseline, Scala3_8_4, Scala3_9_0, Scala310Nightly)
   val ScalaNightlyResolver            =
     "scala-nightlies".at("https://repo.scala-lang.org/artifactory/maven-nightlies/")
 }

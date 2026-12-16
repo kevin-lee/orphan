@@ -407,6 +407,24 @@ addCommandAlias(
     "orphan-spray-json-non-accessible-instance-without/test",
   ).mkString(";", ";", ""),
 )
+// Downloads ONLY the dependencies and the compiler bridge of the issue-#96 (non-accessible instance) modules.
+// CI runs it with retries before `runNonAccessibleInstanceTests`, so that a temporary download error
+// (e.g. HTTP 429 from Maven Central) does not fail the build, e.g.
+//   sbt "++3.3.3!" updateNonAccessibleInstanceTests
+addCommandAlias(
+  "updateNonAccessibleInstanceTests",
+  Seq(
+    "orphan-cats-non-accessible-instance-core",
+    "orphan-cats-non-accessible-instance-with",
+    "orphan-cats-non-accessible-instance-without",
+    "orphan-circe-non-accessible-instance-core",
+    "orphan-circe-non-accessible-instance-with",
+    "orphan-circe-non-accessible-instance-without",
+    "orphan-spray-json-non-accessible-instance-core",
+    "orphan-spray-json-non-accessible-instance-with",
+    "orphan-spray-json-non-accessible-instance-without",
+  ).flatMap(project => List(s"$project/update", s"$project/scalaCompilerBridgeBinaryJar")).mkString(";", ";", ""),
+)
 addCommandAlias(
   "cleanNonAccessibleInstanceTests",
   Seq(
